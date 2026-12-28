@@ -1,0 +1,17 @@
+{
+  "name": "つるピカ！",
+  "short_name": "つるピカ！",
+  "description": "粉で飛ばす。手で取りきる。スマホの縦画面で遊ぶ、歯科衛生士のゲーム。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eaf5f6",
+  "theme_color": "#eaf5f6",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
