@@ -2349,24 +2349,31 @@ g.stroke();
 tube(g, m([[1.38, -0.10, 0.24], [1.60, 0.42, 0.34], [1.72, 1.6, 0.37], [1.72, 5.2, 0.42], [1.35, 8.4, 0.47], [0.85, 10.6, 0.50], [1.0, 13.2, 0.58]]), STEEL);
 return { cv, ax: ox / w, ay: oy / h, mmW: 13, mmH: 34 };
 }
-function handpiece(k, { tip, body, ring }) {
-const w = 22 * k;
-const h = 46 * k;
+function handpiece(k, { tip, body, ring, hose }) {
+const mmW = hose ? 32 : 22;
+const mmH = hose ? 76 : 46;
+const w = mmW * k;
+const h = mmH * k;
 const [cv, g] = sheet(w, h);
 const ox = 5 * k;
 const oy = 1.5 * k;
 g.translate(ox, oy);
 const m = (pts) => pts.map(([x, y, r]) => [x * k, y * k, r * k]);
+if (hose) {
+tube(g, m([[13.4, 45, 1.7], [15.2, 51.5, 1.6], [18.6, 62, 1.6], [22.6, 73.5, 1.6]]), hose);
+tube(g, m([[12.9, 43, 3.1], [13.5, 45.2, 2.7], [14.2, 47.8, 1.8]]), STEEL);
+}
 tube(g, m([[4.6, 11.5, 1.35], [5.6, 14.5, 2.2], [7.4, 21, 2.9], [10.4, 33, 3.2], [13, 43.5, 3.3]]), body);
 tube(g, m([[5.05, 12.8, 1.86], [5.35, 13.8, 2.08]]), ring);
 tube(g, m([[2.9, 7.2, 0.75], [3.8, 9.6, 1.05], [4.6, 11.8, 1.38]]), STEEL);
 tip(g, m);
-return { cv, ax: ox / w, ay: oy / h, mmW: 22, mmH: 46 };
+return { cv, ax: ox / w, ay: oy / h, mmW, mmH };
 }
 function airNozzle(k) {
 return handpiece(k, {
 body: WHITE,
 ring: ramp([10, 104, 120], [92, 214, 226], 8),
+hose: ramp([78, 104, 114], [214, 230, 234], 12),
 tip: (g, m) => {
 tube(g, m([[0, 0, 0.40], [0.7, 1.9, 0.44], [1.9, 5.0, 0.58], [2.9, 7.4, 0.78]]), STEEL);
 tube(g, m([[-0.12, -0.32, 0.24], [0.16, 0.42, 0.26]]), ramp([60, 74, 84], [226, 234, 239], 6));
@@ -3038,6 +3045,9 @@ jet(dt, tip, spot, r, fine) {
 const p = this.view.particles;
 const dx = spot.x - tip.x;
 const dy = spot.y - tip.y;
+const far = Math.hypot(dx, dy) || 1;
+const nx = dx / far;
+const ny = dy / far;
 const n = Math.max(1, Math.round(dt * 260));
 for (let i = 0; i < n; i++) {
 const life = 0.075 + R() * 0.03;
@@ -3047,13 +3057,13 @@ p.add({ t: 'soft', x: tip.x, y: tip.y, vx: (dx + sx) / life, vy: (dy + sy) / lif
 }
 if (R() < dt * 46) {
 const a = R() * 6.28;
-p.add({ t: 'mist', x: spot.x + Math.cos(a) * r * 0.4, y: spot.y + Math.sin(a) * r * 0.4, vx: Math.cos(a) * 60, vy: Math.sin(a) * 50 - 14, life: 0.42 + R() * 0.3, s0: r * 0.7, s1: r * 2.3, rot: R() * 6, a: 0.24, drag: 2.2, pull: 0.32 });
+p.add({ t: 'mist', x: spot.x + Math.cos(a) * r * 0.4, y: spot.y + Math.sin(a) * r * 0.4, vx: Math.cos(a) * 60 + nx * 70, vy: Math.sin(a) * 50 - 14 + ny * 70, life: 0.42 + R() * 0.3, s0: r * 0.7, s1: r * 2.3, rot: R() * 6, a: 0.24, drag: 2.2, pull: 0.32 });
 }
 const m = Math.round(dt * 95 + R());
 for (let i = 0; i < m; i++) {
 const a = R() * 6.28;
 const v = 110 + R() * 260;
-p.add({ t: 'drop', x: spot.x + Math.cos(a) * r * 0.75, y: spot.y + Math.sin(a) * r * 0.75, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, g: 620, life: 0.26 + R() * 0.3, s0: 2 + R() * 4, s1: 1.5, a: 0.85, stretch: 0.0035, pull: 0.22 });
+p.add({ t: 'drop', x: spot.x + Math.cos(a) * r * 0.75, y: spot.y + Math.sin(a) * r * 0.75, vx: Math.cos(a) * v + nx * 150, vy: Math.sin(a) * v - 40 + ny * 150, g: 620, life: 0.26 + R() * 0.3, s0: 2 + R() * 4, s1: 1.5, a: 0.85, stretch: 0.0035, pull: 0.22 });
 }
 }
 rinse(dt, spot, mouth, r) {
@@ -3068,15 +3078,17 @@ const m = Math.round(dt * 80 + R());
 for (let i = 0; i < m; i++) p.add({ t: 'drop', x: mouth.x + (R() - 0.5) * r * 1.7, y: mouth.y + R() * 6, vx: (R() - 0.7) * 150, vy: 60 + R() * 170, g: 520, life: 0.26 + R() * 0.28, s0: 2 + R() * 4, s1: 1.5, a: 0.85, stretch: 0.0035, pull: 0.26 });
 if (R() < dt * 20) p.add({ t: 'mist', x: mouth.x, y: mouth.y + 10, vx: (R() - 0.7) * 60, vy: 40, life: 0.45, s0: r * 0.5, s1: r * 1.7, rot: R() * 6, a: 0.16, drag: 2.2, pull: 0.32 });
 }
-splash(spot, r, film, stain, dt, stainCol, dyed) {
+splash(spot, r, film, stain, dt, stainCol, dyed, from) {
 const p = this.view.particles;
 const k = Math.min(1, (film + stain) / (dt * 90000 + 1));
 const n = Math.min(5, Math.round(k * dt * 250 + R() * 0.8));
+const fx = from ? -from.x * 110 : 0;
+const fy = from ? -from.y * 110 : 0;
 for (let i = 0; i < n; i++) {
 const a = R() * 6.28;
 const v = 90 + R() * 240;
 const c = R() * (film + stain) < film ? (dyed ? (R() < 0.68 ? PINK : VIOLET) : CREAM) : stainCol;
-p.add({ t: R() < 0.55 ? 'soft' : 'flake', x: spot.x + Math.cos(a) * r * (0.5 + R() * 0.5), y: spot.y + Math.sin(a) * r * (0.5 + R() * 0.5), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, g: 260, drag: 1.4, life: 0.3 + R() * 0.34, s0: 3 + R() * 6, s1: 2, rot: R() * 6, vr: (R() - 0.5) * 16, r: c[0], gr: c[1], b: c[2], a: 0.92, pull: 0.55 });
+p.add({ t: R() < 0.55 ? 'soft' : 'flake', x: spot.x + Math.cos(a) * r * (0.5 + R() * 0.5), y: spot.y + Math.sin(a) * r * (0.5 + R() * 0.5), vx: Math.cos(a) * v + fx, vy: Math.sin(a) * v - 30 + fy, g: 260, drag: 1.4, life: 0.3 + R() * 0.34, s0: 3 + R() * 6, s1: 2, rot: R() * 6, vr: (R() - 0.5) * 16, r: c[0], gr: c[1], b: c[2], a: 0.92, pull: 0.55 });
 }
 }
 scrapeDust(x, y, rough, dt) {
@@ -4754,6 +4766,10 @@ const w = this.world;
 const i = clamp(Math.floor(y * w.res), 0, w.h - 1) * w.w + clamp(Math.floor(x * w.res), 0, w.w - 1);
 return w.ids[i];
 }
+flow(y = null) {
+if (y !== null) return y < this.world.midY ? 1 : -1;
+return this.world.teeth[this.members[0].i - 1].up;
+}
 autoPowder(x, y) {
 const id = this.toothUnder(x, y);
 const t = id ? this.world.teeth[id - 1] : null;
@@ -5119,6 +5135,7 @@ return best;
 const PRO_TIME = 1.25;
 const CEMENT_DUST = [0.86, 0.78, 0.6];
 const ENDLESS_SKIN = '#f8cfac';
+const NOZZLE = { lean: 1.05, near: 28, far: 42, axis: 1.2, rest: 0.12 };
 const LIFT = 88;
 function* prepareSegment(view, seg) {
 const world = seg.type === 'row' ? yield* buildRow(seg.spec, seg.groups.flatMap((g) => g.teeth)) : yield* buildRoot(seg.spec);
@@ -5251,6 +5268,7 @@ this.dyeX = 999;
 this.dye = 1;
 this.toolIn = 0;
 this.pos = null;
+this.flow = 0;
 this.tl = [];
 this.clock = 0;
 this.hud.harvest(world.chunks.length ? this.landed : null);
@@ -5563,7 +5581,7 @@ for (const e of list) {
 const p = e.x !== undefined ? view.toScreen(e.x, e.y) : null;
 switch (e.type) {
 case 'clean':
-feel.splash(p, e.r * view.cam.s, e.film, e.stain, Math.max(dt, 0.008), this.seg.stainCol || CEMENT_DUST, !e.sub);
+feel.splash(p, e.r * view.cam.s, e.film, e.stain, Math.max(dt, 0.008), this.seg.stainCol || CEMENT_DUST, !e.sub, e.sub ? null : this.nozzle());
 if (this.hud.shown.coach && (this.coachT = (this.coachT || 0) + dt) > 1.1) this.learned('row');
 break;
 case 'beat':
@@ -5808,6 +5826,10 @@ this.hud.setLabels([]);
 this.hud.reset();
 this.onEnd({ stage: this.stage, pro: this.pro, tally: this.tally, world: view.world, seg: this.seg, rounds: this.round, exams: this.exams });
 }
+nozzle() {
+const a = -this.flow * NOZZLE.lean;
+return { x: Math.cos(a), y: Math.sin(a) };
+}
 render(dt) {
 const { view, sim, seg, feel } = this;
 const row = seg.type === 'row';
@@ -5817,12 +5839,17 @@ const f = { dyeX: this.dyeX, dye: this.dye, stainCol: seg.stainCol, hint: this.h
 const target = view.toScreen(sim.x, sim.y);
 this.toolIn = lerp(this.toolIn, work && sim.phase !== 'report' ? 1 : 0, dt ? 1 - Math.exp(-dt * 9) : 0);
 const out = (1 - this.toolIn) * 340;
-const home = { x: view.w * 0.60, y: view.anchor.y + 130 };
-this.pos = this.pos || { ...home };
 const down = sim.on && work;
+const held = down || (work && this.pointer.active);
+const air = row && sim.tool === 'air';
+const flow = air ? sim.flow(held ? sim.y : null) : 0;
+this.flow = this.flow && dt ? lerp(this.flow, flow, 1 - Math.exp(-dt * 13)) : flow;
+const rest = { x: view.w * 0.60, y: view.anchor.y + 130 };
+const home = air ? { x: rest.x, y: view.anchor.y - 130 * flow } : rest;
+this.pos = this.pos || { ...home };
 const blade = !row && sim.phase === 'scale';
 const slim = !row && (sim.phase === 'check' || sim.phase === 'flush');
-const goal = down || (work && this.pointer.active) || (blade && this.usedBlade === seg) ? target : home;
+const goal = held || (blade && this.usedBlade === seg) ? target : home;
 if (down) {
 this.pos = { ...target };
 if (blade) this.usedBlade = seg;
@@ -5876,17 +5903,20 @@ f.over.push({ name: 'vacuum', x: x - 118 - out, y: y + 96, size: 6.2, rot: -2.15
 } else if (sim.tool === 'air') {
 const near = this.pro && this.choice.range === 'near';
 const r = sim.jet.r * s;
-const tip = { x: x + (near ? 15 : 21), y: y + (near ? 24 : 36) };
+const from = this.nozzle();
+const gap = near ? NOZZLE.near : NOZZLE.far;
+const tip = { x: x + from.x * gap, y: y + from.y * gap };
 if (down) {
 f.jet = { x: sim.x, y: sim.y, r: r / s, k: 1 };
 if (dt) feel.jet(dt, tip, target, r, sim.powder === 'fine');
 }
 const jitter = down ? (Math.random() - 0.5) * 0.7 : 0;
-const suck = { x: x - 112, y: y + 58 };
+const by = held ? this.pos : rest;
+const suck = { x: by.x - 112, y: by.y + 58 };
 this.suckPos = this.suckPos ? { x: lerp(this.suckPos.x, suck.x, dt ? 1 - Math.exp(-dt * 7) : 0), y: lerp(this.suckPos.y, suck.y, dt ? 1 - Math.exp(-dt * 7) : 0) } : suck;
 view.particles.suck = down ? { ...this.suckPos, k: 1 } : null;
 f.over.push({ name: 'vacuum', x: this.suckPos.x - out, y: this.suckPos.y, size: 6.2, rot: -2.15, shadow: 7 });
-f.over.push({ name: 'air', x: tip.x + jitter, y: tip.y + jitter + out, size: 9.6, rot: -0.12 + lean * 0.5, shadow: 9 });
+f.over.push({ name: 'air', x: tip.x + jitter, y: tip.y + jitter - out * this.flow, size: 9.6, rot: -this.flow * (NOZZLE.axis - NOZZLE.rest + lean * 0.5) - NOZZLE.axis, shadow: 9 });
 } else if (sim.tool === 'sonic') {
 const j = down ? Math.sin(this.clock * 190) * 0.9 : 0;
 if (down && dt) {
